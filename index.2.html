@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>업무 스케줄 관리</title>
+<style>
+  :root {
+    --surface-0: #F7F6F2;
+    --surface-1: #F1EFE8;
+    --surface-2: #FFFFFF;
+    --text-primary: #1A1A18;
+    --text-secondary: #5F5E5A;
+    --text-muted: #888780;
+    --border: #E3E1D8;
+    --border-strong: #C9C7BC;
+    --radius: 8px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    --accent: #378ADD;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--surface-0);
+    color: var(--text-primary);
+    line-height: 1.6;
+  }
+
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin: 0 0 1.5rem;
+  }
+
+  select, input[type="text"], input[type="date"], button {
+    font-family: inherit;
+    font-size: 14px;
+    border-radius: var(--radius);
+    border: 0.5px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text-primary);
+    padding: 0 12px;
+    height: 36px;
+  }
+
+  input[type="text"], select, input[type="date"] { outline: none; }
+  input[type="text"]:focus, select:focus, input[type="date"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(55,138,221,0.15);
+  }
+
+  button {
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.05s ease;
+  }
+  button:hover { background: var(--surface-1); }
+  button:active { transform: scale(0.98); }
+
+  button.primary {
+    background: var(--text-primary);
+    color: #fff;
+    border-color: var(--text-primary);
+  }
+  button.primary:hover { background: #333331; }
+
+  /* ---- 상단 툴바 ---- */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 1.25rem;
+  }
+
+  .toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .nav-btn {
+    width: 36px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .period-label {
+    font-size: 16px;
+    font-weight: 500;
+    min-width: 130px;
+    text-align: center;
+  }
+
+  .view-toggle {
+    display: flex;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .view-toggle button {
+    border: none;
+    border-radius: 0;
+    height: 36px;
+    background: var(--surface-2);
+  }
+  .view-toggle button.active {
+    background: var(--text-primary);
+    color: #fff;
+  }
+  .view-toggle button:hover:not(.active) { background: var(--surface-1); }
+
+  .today-btn { flex-shrink: 0; }
+
+  /* ---- 필터 (캠페인 / 담당자) ---- */
+  .filter-section {
+    margin-bottom: 1.25rem;
+  }
+  .filter-group-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 0 0 6px;
+  }
+  .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .filter-btn {
+    padding: 5px 12px;
+    height: auto;
+    font-size: 13px;
+    border-radius: 20px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  /* ---- 캘린더 그리드 ---- */
+  .calendar-wrap {
+    background: var(--surface-2);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+
+  .weekday-header {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    border-bottom: 0.5px solid var(--border);
+  }
+  .weekday-header div {
+    padding: 8px 0;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .weekday-header div.sun { color: #D4537E; }
+  .weekday-header div.sat { color: #378ADD; }
+
+  .calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .day-cell {
+    border-right: 0.5px solid var(--border);
+    border-bottom: 0.5px solid var(--border);
+    padding: 6px;
+    min-height: 96px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    transition: background 0.1s ease;
+  }
+  .calendar-grid.week .day-cell { min-height: 220px; }
+  .day-cell:nth-child(7n) { border-right: none; }
+  .day-cell:hover { background: var(--surface-1); }
+  .day-cell.other-month { background: var(--surface-0); }
+  .day-cell.other-month .day-num { color: var(--text-muted); }
+  .day-cell.selected { background: #E6F1FB; }
+
+  .day-num {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .day-num.today {
+    color: #fff;
+    background: var(--accent);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+  }
+  .day-num-wrap { display: flex; align-items: center; justify-content: space-between; }
+  .day-count {
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  .mini-tasks {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .mini-task {
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mini-task.done { opacity: 0.5; text-decoration: line-through; }
+  .mini-task .mini-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .mini-more {
+    font-size: 10px;
+    color: var(--text-muted);
+    padding-left: 5px;
+  }
+
+  /* ---- 선택된 날짜의 업무 상세 패널 ---- */
+  .detail-panel {
+    background: var(--surface-2);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+
+  .detail-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  .detail-header h2 {
+    font-size: 16px;
+    font-weight: 500;
+    margin: 0;
+  }
+  .detail-header p {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 2px 0 0;
+  }
+
+  .add-task-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .add-task-row select { flex: 0 0 140px; }
+  .add-task-row input[type="text"] { flex: 1; min-width: 140px; }
+  .add-task-row button { flex: 0 0 auto; padding: 0 16px; }
+
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .task-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    border: 0.5px solid var(--border);
+    background: var(--surface-2);
+  }
+  .task-row.done { opacity: 0.6; }
+
+  .stripe {
+    width: 4px;
+    align-self: stretch;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .task-body { flex: 1; min-width: 0; }
+
+  .task-tags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .campaign-badge, .assignee-badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  .assignee-badge {
+    background: var(--surface-1);
+    color: var(--text-secondary);
+  }
+
+  .task-title {
+    margin: 4px 0 0;
+    font-size: 14px;
+    word-break: break-word;
+  }
+  .task-title.done {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+
+  .done-btn {
+    flex-shrink: 0;
+    padding: 0 12px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .done-btn.done {
+    border-color: var(--border-strong);
+    background: var(--surface-1);
+  }
+  .icon-check::before { content: "✓"; }
+
+  .delete-btn {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    color: var(--text-secondary);
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 1.5rem 0;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  /* ---- 설정 패널 (캠페인 / 담당자 등록) ---- */
+  .settings-toggle {
+    margin: 1.5rem 0 1rem;
+  }
+  .settings-panel {
+    background: var(--surface-2);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+    display: none;
+  }
+  .settings-panel.open { display: block; }
+  .settings-panel h3 {
+    font-size: 14px;
+    font-weight: 500;
+    margin: 0 0 10px;
+  }
+  .settings-panel .settings-block + .settings-block {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 0.5px solid var(--border);
+  }
+  .manage-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .manage-row input[type="text"] { flex: 1; }
+  .chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    padding: 4px 6px 4px 12px;
+    border-radius: 20px;
+    border: 0.5px solid var(--border);
+  }
+  .chip button {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .chip button:hover { background: var(--surface-1); border-radius: 50%; }
+  .assignee-chip {
+    background: var(--surface-1);
+    border: 0.5px solid var(--border);
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>업무 스케줄</h1>
+  <p class="subtitle">캠페인/브랜드별 색상으로 구분해서 담당자별 업무를 관리하세요.</p>
+
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <button class="nav-btn" id="prevBtn" aria-label="이전">‹</button>
+      <span class="period-label" id="periodLabel"></span>
+      <button class="nav-btn" id="nextBtn" aria-label="다음">›</button>
+      <button class="today-btn" id="todayBtn">오늘</button>
+    </div>
+    <div class="view-toggle">
+      <button id="weekViewBtn">주간</button>
+      <button id="monthViewBtn">월간</button>
+    </div>
+  </div>
+
+  <div class="filter-section">
+    <p class="filter-group-label">캠페인/브랜드</p>
+    <div class="filter-row" id="campaignFilterRow"></div>
+    <p class="filter-group-label">담당자</p>
+    <div class="filter-row" id="assigneeFilterRow"></div>
+  </div>
+
+  <div class="calendar-wrap">
+    <div class="weekday-header" id="weekdayHeader"></div>
+    <div class="calendar-grid" id="calendarGrid"></div>
+  </div>
+
+  <div class="detail-panel">
+    <div class="detail-header">
+      <div>
+        <h2 id="detailDateLabel">날짜를 선택하세요</h2>
+        <p id="detailSummary"></p>
+      </div>
+    </div>
+
+    <div class="add-task-row">
+      <select id="campaignSelect"></select>
+      <select id="assigneeSelect"></select>
+      <input id="taskInput" type="text" placeholder="업무 내용 입력" />
+      <button class="primary" id="addBtn">추가</button>
+    </div>
+
+    <div class="task-list" id="taskList"></div>
+  </div>
+
+  <div class="settings-toggle">
+    <button id="settingsToggleBtn">캠페인/담당자 설정</button>
+  </div>
+
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-block">
+      <h3>캠페인/브랜드</h3>
+      <div class="manage-row">
+        <input id="newCampaignInput" type="text" placeholder="새 캠페인/브랜드 이름" />
+        <button id="addCampaignBtn">추가</button>
+      </div>
+      <div class="chip-list" id="campaignChipList"></div>
+    </div>
+    <div class="settings-block">
+      <h3>담당자</h3>
+      <div class="manage-row">
+        <input id="newAssigneeInput" type="text" placeholder="새 담당자 이름" />
+        <button id="addAssigneeBtn">추가</button>
+      </div>
+      <div class="chip-list" id="assigneeChipList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ==================== 색상 팔레트 ====================
+  var COLORS = [
+    { fill: "#E6F1FB", border: "#378ADD", text800: "#0C447C" }, // blue
+    { fill: "#FAECE7", border: "#D85A30", text800: "#712B13" }, // coral
+    { fill: "#E1F5EE", border: "#1D9E75", text800: "#085041" }, // teal
+    { fill: "#FBEAF0", border: "#D4537E", text800: "#72243E" }, // pink
+    { fill: "#FAEEDA", border: "#BA7517", text800: "#633806" }, // amber
+    { fill: "#EEEDFE", border: "#7F77DD", text800: "#3C3489" }, // purple
+    { fill: "#EAF3DE", border: "#639922", text800: "#27500A" }  // green
+  ];
+
+  var STORAGE_KEY = "schedule-manager-calendar-v1";
+  var WEEKDAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
+
+  function toISO(d) {
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+  function todayISO() { return toISO(new Date()); }
+  function parseISO(s) {
+    var parts = s.split("-").map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+  function addDays(date, n) {
+    var d = new Date(date);
+    d.setDate(d.getDate() + n);
+    return d;
+  }
+  function startOfWeek(date) {
+    var d = new Date(date);
+    d.setDate(d.getDate() - d.getDay());
+    return d;
+  }
+  function startOfMonth(date) {
+    return new Date(date.getFullYear(), date.getMonth(), 1);
+  }
+
+  // ==================== 초기 데이터 ====================
+  var today = new Date();
+
+  var defaultData = {
+    campaigns: [
+      { id: "c1", name: "삼성 갤럭시 런칭", colorIdx: 0 },
+      { id: "c2", name: "나이키 여름 캠페인", colorIdx: 1 },
+      { id: "c3", name: "스타벅스 신메뉴", colorIdx: 2 }
+    ],
+    assignees: [
+      { id: "a1", name: "김민지" },
+      { id: "a2", name: "이서준" },
+      { id: "a3", name: "박지훈" }
+    ],
+    tasks: [
+      { id: "t1", campaignId: "c1", assigneeId: "a1", title: "인플루언서 컨택 리스트 작성", date: toISO(addDays(today, 1)), done: false },
+      { id: "t2", campaignId: "c1", assigneeId: "a2", title: "콘텐츠 기획안 검토", date: toISO(addDays(today, 2)), done: false },
+      { id: "t3", campaignId: "c2", assigneeId: "a1", title: "촬영 스케줄 조율", date: toISO(addDays(today, 1)), done: true },
+      { id: "t4", campaignId: "c2", assigneeId: "a3", title: "제품 배송 확인", date: toISO(addDays(today, 3)), done: false },
+      { id: "t5", campaignId: "c3", assigneeId: "a2", title: "시안 클라이언트 컨펌", date: toISO(today), done: false },
+      { id: "t6", campaignId: "c3", assigneeId: "a3", title: "매체 리포트 정리", date: toISO(addDays(today, 4)), done: false }
+    ]
+  };
+
+  function loadData() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {
+      console.warn("저장된 데이터를 불러오지 못했습니다.", e);
+    }
+    return defaultData;
+  }
+  function saveData() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        campaigns: campaigns, assignees: assignees, tasks: tasks
+      }));
+    } catch (e) {
+      console.warn("데이터를 저장하지 못했습니다.", e);
+    }
+  }
+
+  var initial = loadData();
+  var campaigns = initial.campaigns;
+  var assignees = initial.assignees;
+  var tasks = initial.tasks;
+
+  // ==================== 상태 ====================
+  var viewMode = "week"; // "week" | "month"
+  var anchorDate = new Date(); // 현재 보고 있는 주/월의 기준 날짜
+  var selectedDate = todayISO();
+  var campaignFilter = "all";
+  var assigneeFilter = "all";
+  var newTaskCampaign = campaigns.length ? campaigns[0].id : null;
+  var newTaskAssignee = assignees.length ? assignees[0].id : null;
+
+  function uid(prefix) { return prefix + Math.random().toString(36).slice(2, 9); }
+  function getCampaign(id) { return campaigns.find(function (c) { return c.id === id; }) || null; }
+  function getAssignee(id) { return assignees.find(function (a) { return a.id === id; }) || null; }
+  function getColor(idx) { return COLORS[idx % COLORS.length]; }
+
+  function tasksForDate(dateStr) {
+    return tasks.filter(function (t) {
+      if (t.date !== dateStr) return false;
+      if (campaignFilter !== "all" && t.campaignId !== campaignFilter) return false;
+      if (assigneeFilter !== "all" && t.assigneeId !== assigneeFilter) return false;
+      return true;
+    });
+  }
+
+  // ==================== DOM refs ====================
+  var el = {
+    periodLabel: document.getElementById("periodLabel"),
+    prevBtn: document.getElementById("prevBtn"),
+    nextBtn: document.getElementById("nextBtn"),
+    todayBtn: document.getElementById("todayBtn"),
+    weekViewBtn: document.getElementById("weekViewBtn"),
+    monthViewBtn: document.getElementById("monthViewBtn"),
+    campaignFilterRow: document.getElementById("campaignFilterRow"),
+    assigneeFilterRow: document.getElementById("assigneeFilterRow"),
+    weekdayHeader: document.getElementById("weekdayHeader"),
+    calendarGrid: document.getElementById("calendarGrid"),
+    detailDateLabel: document.getElementById("detailDateLabel"),
+    detailSummary: document.getElementById("detailSummary"),
+    campaignSelect: document.getElementById("campaignSelect"),
+    assigneeSelect: document.getElementById("assigneeSelect"),
+    taskInput: document.getElementById("taskInput"),
+    addBtn: document.getElementById("addBtn"),
+    taskList: document.getElementById("taskList"),
+    settingsToggleBtn: document.getElementById("settingsToggleBtn"),
+    settingsPanel: document.getElementById("settingsPanel"),
+    newCampaignInput: document.getElementById("newCampaignInput"),
+    addCampaignBtn: document.getElementById("addCampaignBtn"),
+    campaignChipList: document.getElementById("campaignChipList"),
+    newAssigneeInput: document.getElementById("newAssigneeInput"),
+    addAssigneeBtn: document.getElementById("addAssigneeBtn"),
+    assigneeChipList: document.getElementById("assigneeChipList")
+  };
+
+  // 요일 헤더 (고정)
+  WEEKDAY_NAMES.forEach(function (name, i) {
+    var d = document.createElement("div");
+    d.textContent = name;
+    if (i === 0) d.className = "sun";
+    if (i === 6) d.className = "sat";
+    el.weekdayHeader.appendChild(d);
+  });
+
+  // ==================== 렌더링 ====================
+  function render() {
+    renderToolbar();
+    renderFilters();
+    renderCalendar();
+    renderDetailPanel();
+    renderSettings();
+    saveData();
+  }
+
+  function renderToolbar() {
+    el.weekViewBtn.classList.toggle("active", viewMode === "week");
+    el.monthViewBtn.classList.toggle("active", viewMode === "month");
+
+    if (viewMode === "week") {
+      var ws = startOfWeek(anchorDate);
+      var we = addDays(ws, 6);
+      var sameMonth = ws.getMonth() === we.getMonth();
+      el.periodLabel.textContent = sameMonth
+        ? (ws.getFullYear() + "년 " + (ws.getMonth() + 1) + "월 " + ws.getDate() + "일 - " + we.getDate() + "일")
+        : (ws.getMonth() + 1) + "월 " + ws.getDate() + "일 - " + (we.getMonth() + 1) + "월 " + we.getDate() + "일";
+    } else {
+      el.periodLabel.textContent = anchorDate.getFullYear() + "년 " + (anchorDate.getMonth() + 1) + "월";
+    }
+  }
+
+  function renderFilters() {
+    el.campaignFilterRow.innerHTML = "";
+    var allBtn = makeFilterBtn("전체", campaignFilter === "all", null, function () {
+      campaignFilter = "all"; render();
+    });
+    el.campaignFilterRow.appendChild(allBtn);
+    campaigns.forEach(function (c) {
+      var col = getColor(c.colorIdx);
+      var active = campaignFilter === c.id;
+      var btn = makeFilterBtn(c.name, active, col, function () {
+        campaignFilter = c.id; render();
+      });
+      el.campaignFilterRow.appendChild(btn);
+    });
+
+    el.assigneeFilterRow.innerHTML = "";
+    var allBtn2 = makeFilterBtn("전체", assigneeFilter === "all", null, function () {
+      assigneeFilter = "all"; render();
+    });
+    el.assigneeFilterRow.appendChild(allBtn2);
+    assignees.forEach(function (a) {
+      var active = assigneeFilter === a.id;
+      var btn = makeFilterBtn(a.name, active, null, function () {
+        assigneeFilter = a.id; render();
+      });
+      el.assigneeFilterRow.appendChild(btn);
+    });
+  }
+
+  function makeFilterBtn(label, active, col, onClick) {
+    var btn = document.createElement("button");
+    btn.className = "filter-btn";
+    if (col) {
+      btn.style.border = "0.5px solid " + (active ? col.border : "var(--border)");
+      btn.style.background = active ? col.fill : "transparent";
+      btn.style.color = active ? col.text800 : "var(--text-primary)";
+      var dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = col.border;
+      btn.appendChild(dot);
+      btn.appendChild(document.createTextNode(label));
+    } else {
+      btn.style.border = "0.5px solid " + (active ? "var(--border-strong)" : "var(--border)");
+      btn.style.background = active ? "var(--surface-1)" : "transparent";
+      btn.textContent = label;
+    }
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+
+  function renderCalendar() {
+    el.calendarGrid.innerHTML = "";
+    el.calendarGrid.className = "calendar-grid" + (viewMode === "week" ? " week" : "");
+
+    var days = [];
+    if (viewMode === "week") {
+      var ws = startOfWeek(anchorDate);
+      for (var i = 0; i < 7; i++) days.push(addDays(ws, i));
+    } else {
+      var monthStart = startOfMonth(anchorDate);
+      var gridStart = startOfWeek(monthStart);
+      for (var j = 0; j < 42; j++) days.push(addDays(gridStart, j));
+    }
+
+    days.forEach(function (d) {
+      var dateStr = toISO(d);
+      var cell = document.createElement("div");
+      cell.className = "day-cell";
+      if (viewMode === "month" && d.getMonth() !== anchorDate.getMonth()) {
+        cell.classList.add("other-month");
+      }
+      if (dateStr === selectedDate) cell.classList.add("selected");
+
+      var numWrap = document.createElement("div");
+      numWrap.className = "day-num-wrap";
+
+      var num = document.createElement("span");
+      num.className = "day-num" + (dateStr === todayISO() ? " today" : "");
+      num.textContent = d.getDate();
+      numWrap.appendChild(num);
+
+      var dayTasks = tasksForDate(dateStr);
+      if (dayTasks.length > 0) {
+        var countEl = document.createElement("span");
+        countEl.className = "day-count";
+        countEl.textContent = dayTasks.filter(function(t){return t.done;}).length + "/" + dayTasks.length;
+        numWrap.appendChild(countEl);
+      }
+      cell.appendChild(numWrap);
+
+      var miniWrap = document.createElement("div");
+      miniWrap.className = "mini-tasks";
+      var maxShow = viewMode === "week" ? 8 : 3;
+      dayTasks.slice(0, maxShow).forEach(function (t) {
+        var c = getCampaign(t.campaignId);
+        var col = c ? getColor(c.colorIdx) : getColor(0);
+        var mt = document.createElement("div");
+        mt.className = "mini-task" + (t.done ? " done" : "");
+        mt.style.background = col.fill;
+        mt.style.color = col.text800;
+        var dotEl = document.createElement("span");
+        dotEl.className = "mini-dot";
+        dotEl.style.background = col.border;
+        mt.appendChild(dotEl);
+        var assignee = getAssignee(t.assigneeId);
+        var label = (assignee ? assignee.name + " · " : "") + t.title;
+        mt.appendChild(document.createTextNode(label));
+        mt.title = label;
+        miniWrap.appendChild(mt);
+      });
+      if (dayTasks.length > maxShow) {
+        var more = document.createElement("div");
+        more.className = "mini-more";
+        more.textContent = "+" + (dayTasks.length - maxShow) + "개 더보기";
+        miniWrap.appendChild(more);
+      }
+      cell.appendChild(miniWrap);
+
+      cell.addEventListener("click", function () {
+        selectedDate = dateStr;
+        render();
+      });
+
+      el.calendarGrid.appendChild(cell);
+    });
+  }
+
+  function formatDetailDate(dateStr) {
+    var d = parseISO(dateStr);
+    var wd = WEEKDAY_NAMES[d.getDay()];
+    return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + wd + ")";
+  }
+
+  function renderDetailPanel() {
+    el.detailDateLabel.textContent = formatDetailDate(selectedDate);
+    var dayTasks = tasksForDate(selectedDate);
+    var doneCount = dayTasks.filter(function (t) { return t.done; }).length;
+    el.detailSummary.textContent = dayTasks.length
+      ? (doneCount + " / " + dayTasks.length + " 완료")
+      : "등록된 업무가 없습니다.";
+
+    el.campaignSelect.innerHTML = "";
+    if (campaigns.length === 0) {
+      var opt = document.createElement("option");
+      opt.textContent = "캠페인 없음";
+      opt.disabled = true; opt.selected = true;
+      el.campaignSelect.appendChild(opt);
+    } else {
+      campaigns.forEach(function (c) {
+        var opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = c.name;
+        if (c.id === newTaskCampaign) opt.selected = true;
+        el.campaignSelect.appendChild(opt);
+      });
+    }
+
+    el.assigneeSelect.innerHTML = "";
+    if (assignees.length === 0) {
+      var opt2 = document.createElement("option");
+      opt2.textContent = "담당자 없음";
+      opt2.disabled = true; opt2.selected = true;
+      el.assigneeSelect.appendChild(opt2);
+    } else {
+      assignees.forEach(function (a) {
+        var opt = document.createElement("option");
+        opt.value = a.id;
+        opt.textContent = a.name;
+        if (a.id === newTaskAssignee) opt.selected = true;
+        el.assigneeSelect.appendChild(opt);
+      });
+    }
+
+    el.taskList.innerHTML = "";
+    if (dayTasks.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = "이 날짜에 등록된 업무가 없습니다.";
+      el.taskList.appendChild(empty);
+      return;
+    }
+
+    var sorted = dayTasks.slice().sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return 0;
+    });
+
+    sorted.forEach(function (t) {
+      var c = getCampaign(t.campaignId);
+      var col = c ? getColor(c.colorIdx) : getColor(0);
+      var assignee = getAssignee(t.assigneeId);
+
+      var row = document.createElement("div");
+      row.className = "task-row" + (t.done ? " done" : "");
+
+      var stripe = document.createElement("div");
+      stripe.className = "stripe";
+      stripe.style.background = col.border;
+      row.appendChild(stripe);
+
+      var body = document.createElement("div");
+      body.className = "task-body";
+
+      var tags = document.createElement("div");
+      tags.className = "task-tags";
+
+      var badge = document.createElement("span");
+      badge.className = "campaign-badge";
+      badge.style.background = col.fill;
+      badge.style.color = col.text800;
+      badge.textContent = c ? c.name : "미지정";
+      tags.appendChild(badge);
+
+      if (assignee) {
+        var aBadge = document.createElement("span");
+        aBadge.className = "assignee-badge";
+        aBadge.textContent = assignee.name;
+        tags.appendChild(aBadge);
+      }
+
+      body.appendChild(tags);
+
+      var title = document.createElement("p");
+      title.className = "task-title" + (t.done ? " done" : "");
+      title.textContent = t.title;
+      body.appendChild(title);
+
+      row.appendChild(body);
+
+      var doneBtn = document.createElement("button");
+      doneBtn.className = "done-btn" + (t.done ? " done" : "");
+      doneBtn.innerHTML = t.done ? '<span class="icon-check"></span> 완료' : "완료";
+      doneBtn.addEventListener("click", function () {
+        t.done = !t.done;
+        render();
+      });
+      row.appendChild(doneBtn);
+
+      var delBtn = document.createElement("button");
+      delBtn.className = "delete-btn";
+      delBtn.setAttribute("aria-label", "삭제");
+      delBtn.textContent = "✕";
+      delBtn.addEventListener("click", function () {
+        tasks = tasks.filter(function (x) { return x.id !== t.id; });
+        render();
+      });
+      row.appendChild(delBtn);
+
+      el.taskList.appendChild(row);
+    });
+  }
+
+  function renderSettings() {
+    el.campaignChipList.innerHTML = "";
+    campaigns.forEach(function (c) {
+      var col = getColor(c.colorIdx);
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      chip.style.background = col.fill;
+      chip.style.color = col.text800;
+      chip.style.borderColor = col.border;
+      var dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = col.border;
+      chip.appendChild(dot);
+      chip.appendChild(document.createTextNode(c.name));
+      var rm = document.createElement("button");
+      rm.textContent = "✕";
+      rm.style.color = col.text800;
+      rm.addEventListener("click", function () {
+        campaigns = campaigns.filter(function (x) { return x.id !== c.id; });
+        tasks = tasks.filter(function (t) { return t.campaignId !== c.id; });
+        if (newTaskCampaign === c.id) newTaskCampaign = campaigns.length ? campaigns[0].id : null;
+        if (campaignFilter === c.id) campaignFilter = "all";
+        render();
+      });
+      chip.appendChild(rm);
+      el.campaignChipList.appendChild(chip);
+    });
+
+    el.assigneeChipList.innerHTML = "";
+    assignees.forEach(function (a) {
+      var chip = document.createElement("span");
+      chip.className = "chip assignee-chip";
+      chip.appendChild(document.createTextNode(a.name));
+      var rm = document.createElement("button");
+      rm.textContent = "✕";
+      rm.addEventListener("click", function () {
+        assignees = assignees.filter(function (x) { return x.id !== a.id; });
+        tasks = tasks.filter(function (t) { return t.assigneeId !== a.id; });
+        if (newTaskAssignee === a.id) newTaskAssignee = assignees.length ? assignees[0].id : null;
+        if (assigneeFilter === a.id) assigneeFilter = "all";
+        render();
+      });
+      chip.appendChild(rm);
+      el.assigneeChipList.appendChild(chip);
+    });
+  }
+
+  // ==================== 이벤트 ====================
+  el.prevBtn.addEventListener("click", function () {
+    anchorDate = viewMode === "week" ? addDays(anchorDate, -7) : new Date(anchorDate.getFullYear(), anchorDate.getMonth() - 1, 1);
+    render();
+  });
+  el.nextBtn.addEventListener("click", function () {
+    anchorDate = viewMode === "week" ? addDays(anchorDate, 7) : new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 1);
+    render();
+  });
+  el.todayBtn.addEventListener("click", function () {
+    anchorDate = new Date();
+    selectedDate = todayISO();
+    render();
+  });
+  el.weekViewBtn.addEventListener("click", function () {
+    viewMode = "week"; anchorDate = parseISO(selectedDate); render();
+  });
+  el.monthViewBtn.addEventListener("click", function () {
+    viewMode = "month"; anchorDate = parseISO(selectedDate); render();
+  });
+
+  el.campaignSelect.addEventListener("change", function (e) { newTaskCampaign = e.target.value; });
+  el.assigneeSelect.addEventListener("change", function (e) { newTaskAssignee = e.target.value; });
+
+  el.addBtn.addEventListener("click", function () {
+    var title = el.taskInput.value.trim();
+    if (!title || !newTaskCampaign) return;
+    tasks.push({
+      id: uid("t"),
+      campaignId: newTaskCampaign,
+      assigneeId: newTaskAssignee,
+      title: title,
+      date: selectedDate,
+      done: false
+    });
+    el.taskInput.value = "";
+    render();
+  });
+  el.taskInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") el.addBtn.click();
+  });
+
+  el.settingsToggleBtn.addEventListener("click", function () {
+    el.settingsPanel.classList.toggle("open");
+  });
+
+  el.addCampaignBtn.addEventListener("click", function () {
+    var name = el.newCampaignInput.value.trim();
+    if (!name) return;
+    var colorIdx = campaigns.length % COLORS.length;
+    var id = uid("c");
+    campaigns.push({ id: id, name: name, colorIdx: colorIdx });
+    newTaskCampaign = id;
+    el.newCampaignInput.value = "";
+    render();
+  });
+  el.newCampaignInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") el.addCampaignBtn.click();
+  });
+
+  el.addAssigneeBtn.addEventListener("click", function () {
+    var name = el.newAssigneeInput.value.trim();
+    if (!name) return;
+    var id = uid("a");
+    assignees.push({ id: id, name: name });
+    newTaskAssignee = id;
+    el.newAssigneeInput.value = "";
+    render();
+  });
+  el.newAssigneeInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") el.addAssigneeBtn.click();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
